@@ -1,85 +1,177 @@
+
 <!DOCTYPE html>
-
 <html lang="ko">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>IB Deal Monitor</title>
-
 <style>
-
+* { box-sizing: border-box; }
 body {
-
-    background: #0b1120;
-
-    color: #e2e8f0;
-
-    font-family: Arial, sans-serif;
-
-    margin: 0;
-
-    padding: 24px;
-
+  background: #0b1120;
+  color: #e2e8f0;
+  font-family: Arial, sans-serif;
+  padding: 24px;
+  margin: 0;
 }
-
 h1 { color: #60a5fa; }
-
-.subtitle { color: #94a3b8; }
-
+p { color: #94a3b8; }
 .cards {
-
-    display: flex;
-
-    gap: 16px;
-
-    margin: 24px 0;
-
+  display: flex;
+  gap: 15px;
+  margin: 24px 0;
 }
-
 .card {
-
-    background: #172033;
-
-    padding: 20px;
-
-    border-radius: 12px;
-
-    flex: 1;
-
+  background: #172033;
+  padding: 20px;
+  border-radius: 12px;
+  flex: 1;
 }
-
-.card strong {
-
-    display: block;
-
-    font-size: 28px;
-
-    margin-top: 10px;
-
+strong {
+  display: block;
+  font-size: 28px;
+  margin-top: 10px;
 }
-
 input {
+  padding: 14px;
+  width: 100%;
+  background: #172033;
+  color: white;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+th, td {
+  padding: 14px;
+  border-bottom: 1px solid #334155;
+  text-align: left;
+}
+th {
+  background: #172033;
+  color: #93c5fd;
+}
+a { color: #60a5fa; }
+</style>
+</head>
+<body>
 
-    padding: 12px;
+<h1>IB DEAL MONITOR</h1>
+<p>Korean Capital Market Intelligence</p>
+<p id="updated">공시 데이터 불러오는 중...</p>
 
-    width: 90%;
+<div class="cards">
+  <div class="card">
+    CB 공시 건수
+    <strong id="count">-</strong>
+  </div>
+  <div class="card">
+    권면총액 합계
+    <strong id="total">-</strong>
+  </div>
+</div>
 
-    max-width: 380px;
+<input id="search" placeholder="기업명 검색">
 
-    background: #172033;
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+  <th>기업명</th>
+  <th>상품</th>
+  <th>회차</th>
+  <th>발행금액(억원)</th>
+  <th>Coupon(%)</th>
+  <th>YTM(%)</th>
+  <th>전환가액(원)</th>
+  <th>만기일</th>
+  <th>발행방식</th>
+  <th>공시 원문</th>
+</tr>
+</thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
 
-    color: white;
+<script>
+let deals = [];
 
-    border: 1px solid #475569;
-
-    border-radius: 6px;
-
-    margin-bottom: 20px;
-
+function number(v) {
+  return Number(String(v ?? "").replace(/,/g, "")) || 0;
 }
 
-.table-wrap { overflow-x: auto; }
+function render(data) {
+  const body = document.getElementById("rows");
+  body.replaceChildren();
+
+  data.forEach(d => {
+    const tr = document.createElement("tr");
+    const values = [
+      d.company,
+      d.type,
+      d.round,
+      (number(d.amount)/100000000).toLocaleString(),
+      d.coupon,
+      d.ytm,
+      d.conversion_price,
+      d.maturity,
+      d.method
+    ];
+
+    values.forEach(v => {
+      const td = document.createElement("td");
+      td.textContent = v ?? "-";
+      tr.appendChild(td);
+    });
+
+    const td = document.createElement("td");
+    const a = document.createElement("a");
+    a.href = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo="
+      + encodeURIComponent(d.receipt);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = "DART";
+    td.appendChild(a);
+    tr.appendChild(td);
+    body.appendChild(tr);
+  });
+
+  document.getElementById("count").textContent =
+    data.length + "건";
+
+  document.getElementById("total").textContent =
+    (data.reduce((s,d) => s + number(d.amount),0)
+    /100000000).toLocaleString() + "억원";
+}
+
+fetch("./deals.json", {cache:"no-store"})
+.then(r => {
+  if (!r.ok) throw new Error("조회 실패");
+  return r.json();
+})
+.then(data => {
+  deals = data.deals;
+  document.getElementById("updated").textContent =
+    "최근 30일 | 업데이트: " + data.updated;
+  render(deals);
+})
+.catch(() => {
+  document.getElementById("updated").textContent =
+    "공시 데이터를 불러오지 못했습니다.";
+});
+
+document.getElementById("search")
+.addEventListener("input", e => {
+  render(deals.filter(d =>
+    String(d.company ?? "").toLowerCase()
+    .includes(e.target.value.toLowerCase())
+  ));
+});
+</script>
+</body>
+</html>
